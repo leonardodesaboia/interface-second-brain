@@ -297,7 +297,14 @@ Notas de implementação:
 
 ### `lib/claude.ts`
 
-**Modelo:** `claude-opus-4-8` (mais capaz da família Opus), `max_tokens: 4096`, streaming sempre habilitado via `client.messages.stream()` do SDK oficial.
+**Dois modos de autenticação**, detectados automaticamente por `chatMode()`:
+
+| Modo | Quando é usado | Como funciona |
+|---|---|---|
+| **`subscription`** (padrão) | `ANTHROPIC_API_KEY` vazio + login do Claude Code presente (`~/.claude/.credentials.json`) | Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) — usa a **assinatura Pro/Max** do Claude Code, sem custo por token. `query()` com `systemPrompt`, `maxTurns: 1`, `allowedTools: []` e `includePartialMessages: true` para receber os deltas de texto em streaming. Histórico vai inline no prompt (até 20 turnos). |
+| **`api`** | `ANTHROPIC_API_KEY` preenchido no `.env.local` | SDK direto (`@anthropic-ai/sdk`), modelo `claude-opus-4-8`, `max_tokens: 4096`, `client.messages.stream()` — pago por token. |
+
+Ambos os modos produzem o mesmo `AsyncGenerator<string>` de chunks de texto, consumido pela rota SSE. Detalhe importante: um `ANTHROPIC_API_KEY=""` vazio no `.env.local` seria herdado pelo processo do Claude Code e quebraria a autenticação por assinatura — o módulo **remove a variável vazia** do `process.env` na carga.
 
 **System prompt** (conforme spec):
 
@@ -578,8 +585,9 @@ Escolha de `sessionStorage` (não `localStorage`): o boot reaparece em cada nova
 
 | Integração ausente | Comportamento |
 |---|---|
-| `ANTHROPIC_API_KEY` | `/api/chat` retorna 500 com mensagem explícita; UI mostra `✗ ANTHROPIC_API_KEY não configurada no .env.local — chat indisponível.`; boot mostra `[✗] AI ONLINE` |
+| Nenhuma autenticação Claude (sem API key E sem login do Claude Code) | `/api/chat` retorna 500 com instrução de rodar `claude` + `/login` ou definir a key; boot mostra `[✗] AI ONLINE` |
 | `ELEVENLABS_API_KEY` | `/api/tts` retorna 503; `useVoiceOutput` cai silenciosamente para o TTS nativo do navegador — voz continua funcionando |
+| `ELEVENLABS_VOICE_ID` | Usa a voz padrão "Rachel" (`21m00Tcm4TlvDq8ikWAM`) |
 | Tokens sociais | `/api/social/*` retorna `{configured: false}`; `/metrics` mostra card de instruções com o bloco de `.env` pronto para copiar |
 | Vault inacessível | Health reporta `vault: false`; boot mostra `[✗] VAULT CONNECTED`; APIs retornam 500 com mensagem |
 | Navegador sem Web Speech API | Botão de microfone não é renderizado |

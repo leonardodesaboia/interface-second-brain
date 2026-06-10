@@ -17,8 +17,8 @@ Abra [http://localhost:3000](http://localhost:3000) — a tela de boot conecta a
 |---|---|---|
 | `VAULT_PATH` | ✅ | Caminho absoluto do vault Obsidian |
 | `OBSIDIAN_VAULT_NAME` | — | Nome do vault para o deep link "Abrir no Obsidian" |
-| `ANTHROPIC_API_KEY` | para o chat | Chat JARVIS via Claude API |
-| `ELEVENLABS_API_KEY` + `ELEVENLABS_VOICE_ID` | — | Voz sintética (sem ela, usa TTS nativo do navegador) |
+| `ANTHROPIC_API_KEY` | — | **Deixe vazio para usar sua assinatura** (login do Claude Code). Preencha só para usar a API paga por token |
+| `ELEVENLABS_API_KEY` (+ `ELEVENLABS_VOICE_ID` opcional) | — | Voz sintética (sem voice ID usa a voz padrão; sem key usa TTS nativo do navegador) |
 | `INSTAGRAM_ACCESS_TOKEN` + `INSTAGRAM_USER_ID` | — | Métricas do Instagram (Graph API) |
 | `TIKTOK_ACCESS_TOKEN` | — | Métricas do TikTok |
 

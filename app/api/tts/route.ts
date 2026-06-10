@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
+// Voz padrão ("Rachel") usada quando ELEVENLABS_VOICE_ID não é definido
+const DEFAULT_VOICE_ID = "21m00Tcm4TlvDq8ikWAM";
+
 // Proxy para ElevenLabs TTS; 503 quando não configurado (cliente usa fallback nativo)
 export async function POST(req: NextRequest) {
   const apiKey = process.env.ELEVENLABS_API_KEY;
-  const voiceId = process.env.ELEVENLABS_VOICE_ID;
-  if (!apiKey || !voiceId) {
+  const voiceId = process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID;
+  if (!apiKey) {
     return NextResponse.json(
       { error: "ElevenLabs não configurado" },
       { status: 503 }

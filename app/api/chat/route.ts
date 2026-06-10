@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
-import { streamChat, type ChatTurn } from "@/lib/claude";
+import { streamChatText, type ChatTurn } from "@/lib/claude";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
@@ -13,9 +13,9 @@ export async function POST(req: NextRequest) {
   }
   const history: ChatTurn[] = Array.isArray(body.history) ? body.history : [];
 
-  let anthropicStream;
+  let textStream: AsyncGenerator<string>;
   try {
-    anthropicStream = await streamChat(body.message, history);
+    textStream = await streamChatText(body.message, history);
   } catch (e) {
     return Response.json(
       { error: e instanceof Error ? e.message : "Falha ao iniciar o chat" },
@@ -29,13 +29,8 @@ export async function POST(req: NextRequest) {
       const send = (data: unknown) =>
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
       try {
-        for await (const event of anthropicStream) {
-          if (
-            event.type === "content_block_delta" &&
-            event.delta.type === "text_delta"
-          ) {
-            send({ text: event.delta.text });
-          }
+        for await (const text of textStream) {
+          send({ text });
         }
         send({ done: true });
       } catch (e) {
