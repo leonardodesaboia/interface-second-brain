@@ -261,6 +261,13 @@ export async function allTags(): Promise<string[]> {
   return [...tags].sort();
 }
 
+/** Conteúdo bruto exato do arquivo em disco (com frontmatter), byte a byte. */
+export async function readRaw(slug: string): Promise<string | null> {
+  const file = await resolveNote(slug);
+  if (!file) return null;
+  return fs.readFile(path.join(VAULT_PATH, file.path), "utf-8");
+}
+
 export async function rawFiles(): Promise<VaultFile[]> {
   const { files } = await loadVault();
   return files;
