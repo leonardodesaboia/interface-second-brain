@@ -7,6 +7,9 @@ import ExecutionPanel, {
   type PainelData,
 } from "@/components/dashboard/ExecutionPanel";
 import ProjectCard from "@/components/dashboard/ProjectCard";
+import CalendarCard from "@/components/dashboard/CalendarCard";
+import BriefingCard from "@/components/dashboard/BriefingCard";
+import ReviewButton from "@/components/dashboard/ReviewButton";
 
 interface VaultFileMeta {
   path: string;
@@ -67,9 +70,12 @@ export default function DashboardPage() {
             {today}
           </p>
         </div>
-        <p className="text-[10px] uppercase tracking-[0.3em] text-text-dim">
-          painel de execução // sistema operacional pessoal
-        </p>
+        <div className="flex flex-col items-end gap-2">
+          <p className="text-[10px] uppercase tracking-[0.3em] text-text-dim">
+            painel de execução // sistema operacional pessoal
+          </p>
+          <ReviewButton />
+        </div>
       </header>
 
       {error && (
@@ -77,6 +83,8 @@ export default function DashboardPage() {
           {error}
         </p>
       )}
+
+      <BriefingCard delay={0.1} />
 
       {painel ? (
         <ExecutionPanel painel={painel} onRefresh={loadPainel} />
@@ -93,6 +101,8 @@ export default function DashboardPage() {
           <ProjectCard key={p.name} {...p} delay={0.25 + i * 0.07} />
         ))}
       </section>
+
+      <CalendarCard delay={0.35} />
 
       <HudCard title="Últimas notas modificadas" delay={0.4}>
         <ul className="space-y-1.5 text-xs">
