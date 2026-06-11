@@ -5,24 +5,47 @@ import HudCard from "@/components/ui/HudCard";
 import NeonButton from "@/components/ui/NeonButton";
 import NeonChart from "@/components/ui/NeonChart";
 import PostCard, { type SocialPostData } from "@/components/metrics/PostCard";
+import StoryCard, { type SocialStoryData } from "@/components/metrics/StoryCard";
+
+interface SocialAccount {
+  username: string | null;
+  name: string | null;
+  biography: string | null;
+  profilePicture: string | null;
+  followersCount: number | null;
+  followsCount: number | null;
+  mediaCount: number | null;
+}
 
 interface SocialData {
   configured: boolean;
   error?: string;
+  account: SocialAccount | null;
   followers: number | null;
   posts: SocialPostData[];
+  stories: SocialStoryData[];
+}
+
+interface MetricsSnapshot {
+  date: string;
+  igFollowers: number | null;
+  igPosts: number | null;
+  igAvgEngagement: number | null;
+  ttVideos: number | null;
+  ttAvgEngagement: number | null;
 }
 
 type Platform = "all" | "instagram" | "tiktok";
-type Period = 7 | 30 | 90;
+type Period = 7 | 30 | 90 | "all";
 
 const REFRESH_MS = 30 * 60 * 1000;
 
 export default function MetricsPage() {
   const [instagram, setInstagram] = useState<SocialData | null>(null);
   const [tiktok, setTiktok] = useState<SocialData | null>(null);
+  const [history, setHistory] = useState<MetricsSnapshot[]>([]);
   const [platform, setPlatform] = useState<Platform>("all");
-  const [period, setPeriod] = useState<Period>(30);
+  const [period, setPeriod] = useState<Period>("all");
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(() => {
@@ -30,10 +53,12 @@ export default function MetricsPage() {
     Promise.all([
       fetch("/api/social/instagram").then((r) => r.json()),
       fetch("/api/social/tiktok").then((r) => r.json()),
+      fetch("/api/social/history").then((r) => r.json()),
     ])
-      .then(([ig, tt]) => {
+      .then(([ig, tt, hist]) => {
         setInstagram(ig);
         setTiktok(tt);
+        setHistory(hist.history ?? []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -53,7 +78,8 @@ export default function MetricsPage() {
       ...(platform !== "tiktok" ? instagram?.posts ?? [] : []),
       ...(platform !== "instagram" ? tiktok?.posts ?? [] : []),
     ];
-    const cutoff = Date.now() - period * 24 * 60 * 60 * 1000;
+    const cutoff =
+      period === "all" ? 0 : Date.now() - period * 24 * 60 * 60 * 1000;
     return all
       .filter((p) => new Date(p.timestamp).getTime() >= cutoff)
       .sort(
@@ -79,6 +105,19 @@ export default function MetricsPage() {
           engajamento: p.engagementRate,
         })),
     [posts]
+  );
+
+  const growthData = useMemo(
+    () =>
+      history.map((s) => ({
+        data: new Date(`${s.date}T12:00:00`).toLocaleDateString("pt-BR", {
+          day: "2-digit",
+          month: "2-digit",
+        }),
+        seguidores: s.igFollowers ?? 0,
+        engajamento: s.igAvgEngagement ?? 0,
+      })),
+    [history]
   );
 
   return (
@@ -123,6 +162,60 @@ TIKTOK_ACCESS_TOKEN=...`}
         </HudCard>
       ) : (
         <>
+          {instagram?.account && (
+            <HudCard title="Conta Instagram">
+              <div className="flex items-center gap-4">
+                {instagram.account.profilePicture && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={instagram.account.profilePicture}
+                    alt=""
+                    className="h-16 w-16 shrink-0 rounded-full border border-[rgba(0,255,65,0.2)] object-cover"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-neon">
+                    @{instagram.account.username}
+                  </p>
+                  {instagram.account.name && (
+                    <p className="text-xs text-text-dim">{instagram.account.name}</p>
+                  )}
+                  {instagram.account.biography && (
+                    <p className="mt-1 whitespace-pre-line text-[11px] text-text-dim/80">
+                      {instagram.account.biography}
+                    </p>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[11px]">
+                    <span>
+                      seguidores:{" "}
+                      <span className="font-bold text-neon">
+                        {new Intl.NumberFormat("pt-BR").format(
+                          instagram.account.followersCount ?? 0
+                        )}
+                      </span>
+                    </span>
+                    <span>
+                      seguindo:{" "}
+                      <span className="font-bold text-neon">
+                        {new Intl.NumberFormat("pt-BR").format(
+                          instagram.account.followsCount ?? 0
+                        )}
+                      </span>
+                    </span>
+                    <span>
+                      posts:{" "}
+                      <span className="font-bold text-neon">
+                        {new Intl.NumberFormat("pt-BR").format(
+                          instagram.account.mediaCount ?? 0
+                        )}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </HudCard>
+          )}
+
           <div className="flex flex-wrap items-center gap-3">
             {(["all", "instagram", "tiktok"] as Platform[]).map((p) => (
               <button
@@ -138,7 +231,7 @@ TIKTOK_ACCESS_TOKEN=...`}
               </button>
             ))}
             <span className="mx-2 text-text-dim/40">|</span>
-            {([7, 30, 90] as Period[]).map((d) => (
+            {(["all", 7, 30, 90] as Period[]).map((d) => (
               <button
                 key={d}
                 onClick={() => setPeriod(d)}
@@ -148,7 +241,7 @@ TIKTOK_ACCESS_TOKEN=...`}
                     : "border-[rgba(0,255,65,0.2)] text-text-dim hover:text-neon"
                 }`}
               >
-                {d}d
+                {d === "all" ? "tudo" : `${d}d`}
               </button>
             ))}
             {instagram?.followers !== null && instagram?.followers !== undefined && (
@@ -167,6 +260,29 @@ TIKTOK_ACCESS_TOKEN=...`}
               {tiktok?.error && `TikTok: ${tiktok.error}`}
             </p>
           )}
+
+          <section className="grid gap-4 lg:grid-cols-2">
+            <HudCard title="Crescimento · seguidores IG">
+              {growthData.length >= 2 ? (
+                <NeonChart data={growthData} xKey="data" yKey="seguidores" height={180} />
+              ) : (
+                <p className="text-xs text-text-dim">
+                  Coletando 1 snapshot por dia — o gráfico aparece a partir do
+                  2º dia de dados ({history.length} coletado
+                  {history.length === 1 ? "" : "s"} até agora).
+                </p>
+              )}
+            </HudCard>
+            <HudCard title="Crescimento · engajamento médio IG (%)">
+              {growthData.length >= 2 ? (
+                <NeonChart data={growthData} xKey="data" yKey="engajamento" height={180} />
+              ) : (
+                <p className="text-xs text-text-dim">
+                  Histórico em construção — engajamento médio diário dos posts.
+                </p>
+              )}
+            </HudCard>
+          </section>
 
           {posts.length === 0 ? (
             <p className="text-xs text-text-dim">
@@ -187,6 +303,23 @@ TIKTOK_ACCESS_TOKEN=...`}
                 ))}
               </section>
             </>
+          )}
+
+          {platform !== "tiktok" && (
+            <section className="space-y-3">
+              <h2 className="text-xs uppercase tracking-[0.25em] text-text-dim">
+                Stories ativos (Instagram)
+              </h2>
+              {instagram?.stories && instagram.stories.length > 0 ? (
+                instagram.stories.map((s, i) => (
+                  <StoryCard key={s.id} story={s} delay={i * 0.05} />
+                ))
+              ) : (
+                <p className="text-xs text-text-dim">
+                  Nenhum story ativo no momento (stories somem após 24h).
+                </p>
+              )}
+            </section>
           )}
         </>
       )}
