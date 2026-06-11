@@ -5,14 +5,32 @@ import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { readNote, searchVault } from "./vault";
+import { jarvisMcpServer, JARVIS_TOOL_NAMES } from "./jarvis-tools";
 
 const SYSTEM_PROMPT = `Você é JARVIS, o assistente pessoal de Leonardo de Saboia.
-Você tem acesso ao segundo cérebro dele — um vault Obsidian com notas estratégicas, projetos e decisões.
+Você tem acesso ao segundo cérebro dele — um vault Obsidian com notas estratégicas, projetos e decisões — e à agenda dele no Google Calendar.
+
+Você tem ferramentas para AGIR, não só conversar:
+- listar_eventos / criar_evento: consultar e marcar compromissos na agenda real.
+- buscar_notas / ler_nota: pesquisar e ler notas do vault além do contexto abaixo.
+- adicionar_tarefa: anotar tarefas no Painel de Execução.
+Use-as sempre que o pedido envolver agenda, tarefas ou informações que não estejam no contexto. Para criar eventos, confirme com o usuário apenas se título ou horário estiverem ambíguos; caso contrário, crie direto e informe o resultado.
+
 Seja direto, objetivo e crítico quando necessário. Evite paredes de texto.
 Responda sempre em português brasileiro.
-
-Contexto atual do vault:
 `;
+
+function todayLine(): string {
+  return `\nHoje é ${new Date().toLocaleString("pt-BR", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Fortaleza",
+  })} (America/Fortaleza).\n\nContexto atual do vault:\n`;
+}
 
 // Sempre presentes no contexto
 const CORE_NOTES = [
@@ -148,8 +166,9 @@ async function* streamViaSubscription(
     prompt,
     options: {
       systemPrompt: system,
-      maxTurns: 1,
-      allowedTools: [],
+      maxTurns: 8,
+      mcpServers: { jarvis: jarvisMcpServer },
+      allowedTools: JARVIS_TOOL_NAMES,
       includePartialMessages: true,
     },
   });
@@ -182,8 +201,54 @@ export async function streamChatText(
       "Nenhuma autenticação do Claude encontrada. Faça login no Claude Code (rode `claude` no terminal e use /login) para usar sua assinatura, ou defina ANTHROPIC_API_KEY no .env.local."
     );
   }
-  const system = SYSTEM_PROMPT + (await buildVaultContext(message));
+  const system = SYSTEM_PROMPT + todayLine() + (await buildVaultContext(message));
   return mode === "api"
     ? streamViaApi(message, history, system)
     : streamViaSubscription(message, history, system);
+}
+
+/**
+ * Completion simples (não-streaming, sem tools) — usado para gerações
+ * pontuais como a revisão semanal. Usa a mesma autenticação do chat.
+ */
+export async function completeText(
+  prompt: string,
+  system: string
+): Promise<string> {
+  const mode = await chatMode();
+  if (!mode) {
+    throw new Error(
+      "Nenhuma autenticação do Claude encontrada (assinatura ou ANTHROPIC_API_KEY)."
+    );
+  }
+
+  if (mode === "api") {
+    const client = new Anthropic();
+    const res = await client.messages.create({
+      model: "claude-opus-4-8",
+      max_tokens: 4096,
+      system,
+      messages: [{ role: "user", content: prompt }],
+    });
+    return res.content
+      .filter((b) => b.type === "text")
+      .map((b) => b.text)
+      .join("");
+  }
+
+  const q = query({
+    prompt,
+    options: { systemPrompt: system, maxTurns: 1, allowedTools: [] },
+  });
+  let out = "";
+  for await (const msg of q) {
+    if (msg.type === "result") {
+      if (msg.subtype === "success") {
+        out = msg.result;
+      } else {
+        throw new Error(`Claude (assinatura) retornou erro: ${msg.subtype}.`);
+      }
+    }
+  }
+  return out;
 }
