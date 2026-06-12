@@ -5,7 +5,12 @@ import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { readNote, searchVault } from "./vault";
+import {
+  PAINEL_NOTE_PATH,
+  REGISTRO_DECISOES_NOTE_PATH,
+} from "./vault-paths";
 import { jarvisMcpServer, JARVIS_TOOL_NAMES } from "./jarvis-tools";
+import { withObsidianStyle } from "./obsidian-style";
 
 const SYSTEM_PROMPT = `Você é JARVIS, o assistente pessoal de Leonardo de Saboia.
 Você tem acesso ao segundo cérebro dele — um vault Obsidian com notas estratégicas, projetos e decisões — e à agenda dele no Google Calendar.
@@ -13,7 +18,9 @@ Você tem acesso ao segundo cérebro dele — um vault Obsidian com notas estrat
 Você tem ferramentas para AGIR, não só conversar:
 - listar_eventos / criar_evento: consultar e marcar compromissos na agenda real.
 - buscar_notas / ler_nota: pesquisar e ler notas do vault além do contexto abaixo.
+- criar_nota: capturar ideias/insights como nota nova no Inbox do vault (sempre no padrão Obsidian, com [[wikilinks]]).
 - adicionar_tarefa: anotar tarefas no Painel de Execução.
+- listar_agentes / delegar_para_agente / resultado_de_agente: comandar a Central de Agentes (página /agents). Use quando o Leonardo pedir para delegar trabalho a um agente, mandar um agente executar algo, ou perguntar o status/resultado de um agente. Antes de delegar, confira os agentes disponíveis com listar_agentes; depois de delegar, repasse o resultado de forma resumida.
 Use-as sempre que o pedido envolver agenda, tarefas ou informações que não estejam no contexto. Para criar eventos, confirme com o usuário apenas se título ou horário estiverem ambíguos; caso contrário, crie direto e informe o resultado.
 
 Seja direto, objetivo e crítico quando necessário. Evite paredes de texto.
@@ -35,8 +42,8 @@ function todayLine(): string {
 // Sempre presentes no contexto
 const CORE_NOTES = [
   "CLAUDE.md",
-  "00 Notes/Maps/(C) Painel de Execucao.md",
-  "00 Notes/Maps/(C) Registro de Decisoes.md",
+  PAINEL_NOTE_PATH,
+  REGISTRO_DECISOES_NOTE_PATH,
 ];
 
 const STOPWORDS = new Set([
@@ -67,6 +74,8 @@ function extractKeywords(message: string): string[] {
 }
 
 const MAX_NOTE_CHARS = 6000;
+const NEIGHBOR_NOTE_CHARS = 2500;
+const MAX_NEIGHBORS = 4;
 
 export async function buildVaultContext(message: string): Promise<string> {
   const parts: string[] = [];
@@ -83,16 +92,38 @@ export async function buildVaultContext(message: string): Promise<string> {
   }
 
   const keywords = extractKeywords(message);
-  if (keywords.length > 0) {
-    const results = await searchVault(keywords.join(" "), 10).catch(() => []);
-    let added = 0;
-    for (const r of results) {
-      if (added >= 5 || included.has(r.path)) continue;
-      const note = await readNote(r.path).catch(() => null);
-      if (!note) continue;
-      included.add(note.path);
-      parts.push(`### ${note.path}\n${note.content.slice(0, MAX_NOTE_CHARS)}`);
-      added++;
+  if (keywords.length === 0) return parts.join("\n\n---\n\n");
+
+  const results = await searchVault(keywords.join(" "), 10).catch(() => []);
+  const hits: Awaited<ReturnType<typeof readNote>>[] = [];
+  for (const r of results) {
+    if (hits.length >= 5 || included.has(r.path)) continue;
+    const note = await readNote(r.path).catch(() => null);
+    if (!note) continue;
+    included.add(note.path);
+    parts.push(`### ${note.path}\n${note.content.slice(0, MAX_NOTE_CHARS)}`);
+    hits.push(note);
+  }
+
+  // Expansão graph-aware: as notas achadas por keyword puxam as vizinhas no
+  // grafo (wikilinks de saída + backlinks). As notas CORE ficam de fora — o
+  // Painel linka o vault inteiro e traria ruído.
+  let neighborsAdded = 0;
+  for (const note of hits) {
+    if (!note || neighborsAdded >= MAX_NEIGHBORS) break;
+    const neighborSlugs = [
+      ...note.wikilinks,
+      ...note.backlinks.map((b) => b.path),
+    ];
+    for (const slug of neighborSlugs) {
+      if (neighborsAdded >= MAX_NEIGHBORS) break;
+      const neighbor = await readNote(slug).catch(() => null);
+      if (!neighbor || included.has(neighbor.path)) continue;
+      included.add(neighbor.path);
+      parts.push(
+        `### ${neighbor.path} (vizinha de "${note.title}" no grafo)\n${neighbor.content.slice(0, NEIGHBOR_NOTE_CHARS)}`
+      );
+      neighborsAdded++;
     }
   }
 
@@ -201,7 +232,10 @@ export async function streamChatText(
       "Nenhuma autenticação do Claude encontrada. Faça login no Claude Code (rode `claude` no terminal e use /login) para usar sua assinatura, ou defina ANTHROPIC_API_KEY no .env.local."
     );
   }
-  const system = SYSTEM_PROMPT + todayLine() + (await buildVaultContext(message));
+  const system =
+    withObsidianStyle(SYSTEM_PROMPT) +
+    todayLine() +
+    (await buildVaultContext(message));
   return mode === "api"
     ? streamViaApi(message, history, system)
     : streamViaSubscription(message, history, system);

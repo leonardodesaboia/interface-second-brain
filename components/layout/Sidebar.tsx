@@ -8,6 +8,7 @@ import { useJarvisStore } from "@/store";
 const NAV = [
   { href: "/dashboard", label: "DASHBOARD", icon: "◈" },
   { href: "/chat", label: "JARVIS", icon: "◉" },
+  { href: "/agents", label: "AGENTS", icon: "⬢" },
   { href: "/graph", label: "GRAPH", icon: "⬡" },
   { href: "/explorer", label: "EXPLORER", icon: "▤" },
   { href: "/projects", label: "PROJECTS", icon: "▣" },

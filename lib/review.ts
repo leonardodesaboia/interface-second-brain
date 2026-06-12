@@ -4,6 +4,9 @@ import { fetchCalendarRange } from "./calendar";
 import { getMetricsHistory } from "./metrics-history";
 import { readPainel } from "./painel";
 import { completeText } from "./claude";
+import { REVIEW_DIR_CANDIDATES } from "./vault-paths";
+import { resolveVaultDir } from "./vault-resolve";
+import { withObsidianStyle } from "./obsidian-style";
 
 function isoWeek(d: Date): { year: number; week: number } {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -100,7 +103,7 @@ ${pendencias || "(nenhuma)"}
 ### Bloqueios
 ${bloqueios || "(nenhum)"}`;
 
-  const body = await completeText(prompt, REVIEW_SYSTEM);
+  const body = await completeText(prompt, withObsidianStyle(REVIEW_SYSTEM));
 
   const { year, week } = isoWeek(now);
   const id = `${year}-W${String(week).padStart(2, "0")}`;
@@ -118,6 +121,7 @@ tags:
 ${body}
 `;
 
-  const path = await writeNote(`00 Notes/Reviews/(C) Review ${id}.md`, content);
+  const reviewDir = await resolveVaultDir(REVIEW_DIR_CANDIDATES);
+  const path = await writeNote(`${reviewDir}/(C) Review ${id}.md`, content);
   return { path, content };
 }
