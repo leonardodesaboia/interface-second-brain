@@ -37,6 +37,13 @@ const PLATFORM_COLORS: Record<string, string> = {
   tiktok: "text-node-project",
 };
 
+const PLATFORM_OPTIONS = [
+  { value: "", label: "rede" },
+  { value: "instagram", label: "Instagram" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "linkedin", label: "LinkedIn" },
+] as const;
+
 export default function ContentPage() {
   const [cards, setCards] = useState<ContentCard[]>([]);
   const [socialPosts, setSocialPosts] = useState<SocialPost[]>([]);
@@ -45,6 +52,7 @@ export default function ContentPage() {
   const [dragOver, setDragOver] = useState<ContentStatus | null>(null);
   const [adding, setAdding] = useState<ContentStatus | null>(null);
   const [newTitle, setNewTitle] = useState("");
+  const [newPlatform, setNewPlatform] = useState("");
 
   const load = useCallback(() => {
     setLoading(true);
@@ -98,9 +106,14 @@ export default function ContentPage() {
     await fetch("/api/content", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: newTitle.trim(), status }),
+      body: JSON.stringify({
+        title: newTitle.trim(),
+        status,
+        platform: newPlatform || undefined,
+      }),
     });
     setNewTitle("");
+    setNewPlatform("");
     setAdding(null);
     load();
   };
@@ -162,17 +175,30 @@ export default function ContentPage() {
 
               {adding === col.status && (
                 <div className="border-b border-[rgba(0,255,65,0.15)] p-2">
-                  <input
-                    autoFocus
-                    className="w-full border border-[rgba(0,255,65,0.25)] bg-black px-2 py-1.5 text-xs outline-none focus:border-neon"
-                    placeholder="Título do conteúdo…"
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") addCard(col.status);
-                      if (e.key === "Escape") setAdding(null);
-                    }}
-                  />
+                  <div className="space-y-2">
+                    <input
+                      autoFocus
+                      className="w-full border border-[rgba(0,255,65,0.25)] bg-black px-2 py-1.5 text-xs outline-none focus:border-neon"
+                      placeholder="Título do conteúdo…"
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") addCard(col.status);
+                        if (e.key === "Escape") setAdding(null);
+                      }}
+                    />
+                    <select
+                      className="w-full border border-[rgba(0,255,65,0.25)] bg-black px-2 py-1.5 text-xs text-neon outline-none focus:border-neon"
+                      value={newPlatform}
+                      onChange={(e) => setNewPlatform(e.target.value)}
+                    >
+                      {PLATFORM_OPTIONS.map((opt) => (
+                        <option key={opt.value || "none"} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               )}
 
@@ -191,23 +217,27 @@ export default function ContentPage() {
                           : "border-[rgba(0,255,65,0.2)] hover:border-[rgba(0,255,65,0.5)]"
                       }`}
                     >
-                      <Link
-                        href={`/editor/${card.path
-                          .split("/")
-                          .map(encodeURIComponent)
-                          .join("/")}`}
-                        className="block text-xs text-text-dim transition-colors hover:text-neon"
-                      >
-                        {card.title}
-                      </Link>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-text-dim/60">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <Link
+                          href={`/editor/${card.path
+                            .split("/")
+                            .map(encodeURIComponent)
+                            .join("/")}`}
+                          className="block text-xs text-text-dim transition-colors hover:text-neon"
+                        >
+                          {card.title}
+                        </Link>
                         {card.platform && (
                           <span
-                            className={`uppercase ${PLATFORM_COLORS[card.platform] ?? ""}`}
+                            className={`shrink-0 rounded-full border border-current px-2 py-0.5 text-[9px] uppercase tracking-[0.18em] ${
+                              PLATFORM_COLORS[card.platform] ?? "text-neon"
+                            }`}
                           >
                             {card.platform}
                           </span>
                         )}
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-text-dim/60">
                         {card.date && <span>{card.date}</span>}
                         {metrics && (
                           <span className="text-neon">
@@ -243,7 +273,9 @@ export default function ContentPage() {
       <p className="text-[10px] text-text-dim/60">
         Cada card é uma nota no vault (03 Projects/Conteúdo Pessoal). Mover um
         card grava o <span className="text-neon">status</span> no frontmatter.
-        Para ligar um card publicado às métricas, adicione{" "}
+        A rede fica salva no frontmatter como{" "}
+        <span className="text-neon">platform</span> e aparece como tag no
+        card. Para ligar um card publicado às métricas, adicione{" "}
         <span className="text-neon">permalink:</span> com a URL do post no
         frontmatter da nota.
       </p>

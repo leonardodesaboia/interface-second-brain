@@ -1,8 +1,10 @@
 import "server-only";
 import matter from "gray-matter";
 import { rawFiles, readRaw, writeNote } from "./vault";
+import { CONTENT_PROJECT_DIR_CANDIDATES } from "./vault-paths";
+import { resolveVaultDir } from "./vault-resolve";
 
-const CONTENT_ROOT = "03 Projects/Conteúdo Pessoal/";
+const CONTENT_ROOTS = CONTENT_PROJECT_DIR_CANDIDATES.map((dir) => `${dir}/`);
 
 export const CONTENT_STATUSES = [
   "ideia",
@@ -41,8 +43,11 @@ export async function listContentCards(): Promise<ContentCard[]> {
   const cards: ContentCard[] = [];
 
   for (const f of files) {
-    if (!f.path.startsWith(CONTENT_ROOT)) continue;
-    const rel = f.path.slice(CONTENT_ROOT.length);
+    const root = CONTENT_ROOTS.find((candidate) =>
+      f.path.startsWith(candidate)
+    );
+    if (!root) continue;
+    const rel = f.path.slice(root.length);
     const fm = f.frontmatter;
     const status = isStatus(fm.status) ? fm.status : folderStatus(rel);
     if (!status) continue;
@@ -70,7 +75,7 @@ export async function updateContentCard(
   cardPath: string,
   fields: { status?: ContentStatus; permalink?: string }
 ): Promise<boolean> {
-  if (!cardPath.startsWith(CONTENT_ROOT)) return false;
+  if (!CONTENT_ROOTS.some((root) => cardPath.startsWith(root))) return false;
   const raw = await readRaw(cardPath);
   if (raw === null) return false;
 
@@ -96,13 +101,21 @@ const STATUS_FOLDER: Record<ContentStatus, string> = {
   publicado: "02 Publicados",
 };
 
+// Nome da nota no vault para cada plataforma (links do grafo)
+const PLATFORM_NOTE: Record<string, string> = {
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  linkedin: "LinkedIn",
+};
+
 export async function createContentCard(
   title: string,
   status: ContentStatus,
   platform?: string
 ): Promise<string> {
   const safeTitle = title.replace(/[/\\:]/g, "-").trim();
-  const notePath = `${CONTENT_ROOT}${STATUS_FOLDER[status]}/(C) ${safeTitle}.md`;
+  const contentRoot = `${await resolveVaultDir(CONTENT_PROJECT_DIR_CANDIDATES)}/`;
+  const notePath = `${contentRoot}${STATUS_FOLDER[status]}/(C) ${safeTitle}.md`;
   const frontmatter: Record<string, unknown> = {
     type: "post",
     area: "conteudo",
@@ -110,6 +123,16 @@ export async function createContentCard(
   };
   if (platform) frontmatter.platform = platform;
 
-  const content = matter.stringify(`\n# ${safeTitle}\n`, frontmatter);
+  // o card nasce conectado ao grafo: área + plataforma como wikilinks
+  const links = ["[[Conteudo Pessoal]]"];
+  const platformNote = platform
+    ? PLATFORM_NOTE[platform.toLowerCase()] ?? platform
+    : null;
+  if (platformNote) links.push(`[[${platformNote}]]`);
+
+  const content = matter.stringify(
+    `\n# ${safeTitle}\n\n${links.join(" · ")}\n`,
+    frontmatter
+  );
   return writeNote(notePath, content);
 }

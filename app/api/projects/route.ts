@@ -1,17 +1,13 @@
 import { NextResponse } from "next/server";
 import { listFiles, readNote } from "@/lib/vault";
-
-const PROJECT_DIRS: Record<string, string> = {
-  AllSet: "03 Projects/AllSet",
-  Eleva: "03 Projects/Eleva - freelancer",
-  "Conteúdo Pessoal": "03 Projects/Conteúdo Pessoal",
-  "Plataforma 3D": "03 Projects/Plataforma 3D",
-};
+import { PROJECT_DEFINITIONS } from "@/lib/vault-paths";
+import { resolveVaultDir } from "@/lib/vault-resolve";
 
 export async function GET() {
   const files = await listFiles();
   const projects = await Promise.all(
-    Object.entries(PROJECT_DIRS).map(async ([name, dir]) => {
+    PROJECT_DEFINITIONS.map(async ({ name, dirCandidates }) => {
+      const dir = await resolveVaultDir(dirCandidates);
       const claude = await readNote(`${dir}/CLAUDE.md`).catch(() => null);
       const recent = files
         .filter((f) => f.path.startsWith(dir + "/"))

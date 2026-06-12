@@ -10,7 +10,8 @@
   --color-warn: #ffcc00;
   --color-node-project: #00bfff;
   --color-node-journal: #cc00ff;
-  --font-mono: var(--font-jetbrains), "JetBrains Mono", monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas,
+    "Liberation Mono", monospace;
 }
 
 :root {

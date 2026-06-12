@@ -13,6 +13,10 @@ import dynamic from "next/dynamic";
 import NeonButton from "@/components/ui/NeonButton";
 import MarkdownPreview from "@/components/editor/MarkdownPreview";
 import { useVault, encodeSlug } from "@/hooks/useVault";
+import {
+  DEFAULT_OBSIDIAN_VAULT_NAME,
+  NEW_NOTE_FOLDER,
+} from "@/lib/vault-paths";
 
 const MarkdownEditor = dynamic(
   () => import("@/components/editor/MarkdownEditor"),
@@ -57,7 +61,7 @@ function NewNoteForm() {
   const initialTemplate = (params.get("template") as TemplateKey) ?? "nota";
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<TemplateKey>(initialTemplate);
-  const [folder, setFolder] = useState("00 Notes/Inbox");
+  const [folder, setFolder] = useState(NEW_NOTE_FOLDER);
 
   async function create() {
     if (!title.trim()) return;
@@ -86,7 +90,7 @@ function NewNoteForm() {
       <input
         value={folder}
         onChange={(e) => setFolder(e.target.value)}
-        placeholder="pasta (ex.: 00 Notes/Inbox)"
+        placeholder={`pasta (ex.: ${NEW_NOTE_FOLDER})`}
         className="w-full border border-[rgba(0,255,65,0.3)] bg-black px-3 py-2 text-xs text-text-dim focus:border-neon focus:outline-none"
       />
       <div className="flex flex-wrap gap-2">
@@ -173,7 +177,8 @@ function EditorContent() {
     );
   }
 
-  const vaultName = process.env.NEXT_PUBLIC_OBSIDIAN_VAULT ?? "Second-brain";
+  const vaultName =
+    process.env.NEXT_PUBLIC_OBSIDIAN_VAULT ?? DEFAULT_OBSIDIAN_VAULT_NAME;
   const obsidianUrl = note
     ? `obsidian://open?vault=${encodeURIComponent(vaultName)}&file=${encodeURIComponent(
         note.path.replace(/\.md$/, "")

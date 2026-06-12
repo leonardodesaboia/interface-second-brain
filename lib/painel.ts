@@ -1,7 +1,8 @@
 import "server-only";
 import { readRaw } from "./vault";
+import { PAINEL_NOTE_PATH } from "./vault-paths";
 
-export const PAINEL_PATH = "00 Notes/Maps/(C) Painel de Execucao.md";
+export const PAINEL_PATH = PAINEL_NOTE_PATH;
 
 export interface PainelTask {
   text: string; // texto sem o "- [ ] "

@@ -324,6 +324,7 @@ Contexto atual do vault:
    - `CLAUDE.md` (raiz do vault)
    - `00 Notes/Maps/(C) Painel de Execucao.md`
    - `00 Notes/Maps/(C) Registro de Decisoes.md`
+   - fallback histórico para `04 Reviews` e `03 Projects/Conteudo Pessoal` quando existir no vault
 2. **Notas dinâmicas:** keywords extraídas da mensagem (minúsculas, sem acentos via `normalize("NFD")`, sem stopwords pt-BR, máx. 8 termos) → `searchVault()` → top 5 resultados que ainda não estão no contexto.
 3. Cada nota é truncada em **6.000 caracteres** e formatada como `### path\nconteúdo`, separadas por `---`.
 4. Histórico de conversa: últimas **20 mensagens** são reenviadas (API é stateless).
@@ -464,7 +465,7 @@ Tudo definido em `app/globals.css` usando o sistema `@theme` do Tailwind v4 (ger
 ### 9.7 `/projects` — Dashboard de Projetos
 
 - **Abas** com indicador animado (`layoutId` compartilhado do Framer Motion): AllSet | Eleva | Conteúdo Pessoal | Plataforma 3D.
-- Dados de `/api/projects`: o `CLAUDE.md` de cada pasta de `03 Projects/` (renderizado em `<pre>` com até 8.000 chars), 5 notas mais recentes do projeto (clicáveis) e contagem total de notas.
+- Dados de `/api/projects`: o `CLAUDE.md` de cada pasta de `03 Projects/` (renderizado em `<pre>` com até 8.000 chars), 5 notas mais recentes do projeto (clicáveis) e contagem total de notas. O endpoint aceita aliases como `03 Projects/Conteudo Pessoal` e escolhe a pasta existente no vault.
 - **Card de métricas por projeto** com as metas do spec (valores-alvo fixos, pois o vault ainda não tem dados históricos estruturados):
   - AllSet: status MVP "em testes", TCC
   - Eleva: leads 0/10, propostas 0/1, receita R$0 / R$3.800/mês — com barras de progresso animadas
