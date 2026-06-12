@@ -37,9 +37,13 @@ Sua `ELEVENLABS_API_KEY` já está no `.env.local`. Sem `ELEVENLABS_VOICE_ID`, a
 
 ---
 
-## 3. Instagram (métricas de posts)
+## 3. Instagram (métricas de posts) — ✅ conectado
 
-É a mais burocrática. Pré-requisitos: conta Instagram **profissional** (Business ou Creator) vinculada a uma **Página do Facebook**.
+`INSTAGRAM_ACCESS_TOKEN` e `INSTAGRAM_USER_ID` já estão no `.env.local` e a API respondeu OK (1199 seguidores).
+
+> **Atenção:** se o token foi gerado direto no Graph API Explorer (Passo C), ele é **curto e expira em ~1-2h**. Quando o `/metrics` voltar a mostrar erro do Instagram, faça o **Passo E** abaixo para trocar por um token de longa duração (60 dias).
+
+Pré-requisitos (já cumpridos): conta Instagram **profissional** (Business ou Creator) vinculada a uma **Página do Facebook**.
 
 ### Passo A — Preparar a conta
 
@@ -99,9 +103,21 @@ Reinicie o servidor e abra `/metrics`.
 
 ---
 
-## 4. TikTok (métricas de vídeos)
+## 4. TikTok (métricas de vídeos) — ⚠️ pendente
 
 Também exige registro de desenvolvedor e tem a fricção extra de o token expirar em 24h.
+
+### Status atual / o que falta
+
+Já existe `TIKTOK_ACCESS_TOKEN` e `TIKTOK_REFRESH_TOKEN` no `.env.local`, mas o `/metrics` mostra `TikTok API: 401`. Diagnóstico:
+
+1. **O access token expirou** (regra das 24h).
+2. **O escopo `video.list` não foi autorizado** na vez que você gerou o token (só `user.info.basic` foi concedido) — então mesmo renovando com o `refresh_token`, o erro provavelmente vira `scope_not_authorized` em vez de `401`.
+
+**Para resolver, falta:**
+- `TIKTOK_CLIENT_KEY` e `TIKTOK_CLIENT_SECRET` do app em [developers.tiktok.com](https://developers.tiktok.com) → seu app → **Basic Information** (anote os dois, não precisam ir pro `.env.local` a não ser que queiramos automatizar a renovação).
+- Refazer o **Passo C** abaixo, garantindo que a tela de autorização do TikTok mostre e você aceite a permissão de **vídeos** (escopo `video.list`), não só o perfil básico.
+- Atualizar `TIKTOK_ACCESS_TOKEN` e `TIKTOK_REFRESH_TOKEN` no `.env.local` com os novos valores e reiniciar o `npm run dev`.
 
 ### Passo A — Registrar app
 
@@ -143,7 +159,7 @@ Também exige registro de desenvolvedor e tem a fricção extra de o token expir
 TIKTOK_ACCESS_TOKEN=act.token...
 ```
 
-> **Limitação importante:** o token do TikTok expira em 24 horas. Para renovar, use o `refresh_token`:
+> **Renovação automática (já implementada):** o token expira em 24h, mas a aplicação renova sozinha usando o `TIKTOK_REFRESH_TOKEN` — **desde que** `TIKTOK_CLIENT_KEY` e `TIKTOK_CLIENT_SECRET` estejam preenchidos no `.env.local` (pegue em developers.tiktok.com → seu app → **Basic Information**). Os tokens renovados ficam em `data/tiktok-tokens.json` (fora do git). Sem as chaves, a renovação manual continua sendo:
 > ```bash
 > curl -X POST https://open.tiktokapis.com/v2/oauth/token/ \
 >   -H "Content-Type: application/x-www-form-urlencoded" \
@@ -152,7 +168,26 @@ TIKTOK_ACCESS_TOKEN=act.token...
 >   -d "grant_type=refresh_token" \
 >   -d "refresh_token=SEU_REFRESH_TOKEN"
 > ```
-> Se quiser, dá para automatizar isso depois (guardar `refresh_token` no `.env.local` e a aplicação renovar sozinha) — me avise quando tiver as credenciais.
+
+---
+
+## 5. Google Calendar (próximos eventos no dashboard) — ✅ conectado
+
+Usa uma **service account** do Google Cloud (sem OAuth de usuário, sem expiração de token).
+
+Já configurado:
+- Credenciais em `google-credentials.json` na raiz do projeto (fora do git).
+- `GOOGLE_CALENDAR_ID=leonardodesaboia1@gmail.com` no `.env.local`.
+- O calendário já está compartilhado com a service account (`calendar-service@planilha-analise-profissionais.iam.gserviceaccount.com`).
+
+Os próximos 14 dias de eventos aparecem no card **"Próximos eventos"** do dashboard.
+
+### Se precisar refazer do zero
+
+1. No [Google Cloud Console](https://console.cloud.google.com), crie/selecione um projeto e ative a **Google Calendar API**.
+2. **IAM & Admin → Service Accounts → Create Service Account** → crie uma chave JSON (**Keys → Add Key → JSON**) e salve como `google-credentials.json` na raiz do projeto.
+3. No [Google Calendar](https://calendar.google.com), em **Configurações → Compartilhar com pessoas específicas**, adicione o `client_email` da service account com permissão **"Ver todos os detalhes do evento"**.
+4. No `.env.local`: `GOOGLE_CALENDAR_ID=seu-email@gmail.com` e reinicie o `npm run dev`.
 
 ---
 
@@ -162,7 +197,8 @@ TIKTOK_ACCESS_TOKEN=act.token...
 |---|---|---|---|
 | — | Claude (chat) | zero | ✅ funcionando via assinatura |
 | — | ElevenLabs | zero (voz padrão) / 5 min (escolher voz) | ✅ chave adicionada |
-| 1ª | Instagram | ~30-40 min | pendente |
-| 2ª | TikTok | ~30 min + renovação diária | pendente |
+| — | Instagram | feito (renovar token a cada ~1-2h ou trocar pelo de 60 dias, Passo E) | ✅ conectado |
+| — | TikTok | autenticado com `video.list`; renovar access token a cada 24h via refresh token | ✅ autenticado (sem vídeos públicos retornados) |
+| — | Google Calendar | zero (service account, sem expiração) | ✅ conectado |
 
 Sempre **reinicie o `npm run dev`** depois de editar o `.env.local`.
