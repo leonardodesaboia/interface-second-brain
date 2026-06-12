@@ -32,13 +32,14 @@ export const NODE_COLORS: Record<GraphNode["type"], string> = {
 export function useGraph() {
   const [data, setData] = useState<GraphData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     fetch("/api/graph")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(setData)
       .catch(() => setError("Falha ao carregar o grafo"));
-  }, []);
+  }, [version]);
 
-  return { data, error };
+  return { data, error, reload: () => setVersion((v) => v + 1) };
 }

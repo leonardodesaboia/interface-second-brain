@@ -94,3 +94,25 @@ export async function buildGraph(): Promise<GraphData> {
 
   return { nodes, links };
 }
+
+export interface OrphanNote {
+  path: string;
+  title: string;
+  folder: string;
+  modified: number;
+}
+
+/** Notas sem nenhuma conexão no grafo (nem saída, nem backlink). */
+export async function orphanNotes(): Promise<OrphanNote[]> {
+  const [graph, files] = await Promise.all([buildGraph(), rawFiles()]);
+  const modifiedByPath = new Map(files.map((f) => [f.path, f.modified]));
+  return graph.nodes
+    .filter((n) => n.linkCount === 0 && !n.id.includes("Templates/"))
+    .map((n) => ({
+      path: n.id,
+      title: n.title,
+      folder: n.folder,
+      modified: modifiedByPath.get(n.id) ?? 0,
+    }))
+    .sort((a, b) => b.modified - a.modified);
+}

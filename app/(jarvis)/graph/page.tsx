@@ -4,6 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import GraphFilters, { type Filters } from "@/components/graph/GraphFilters";
+import OrphanPanel from "@/components/graph/OrphanPanel";
 import GlitchText from "@/components/ui/GlitchText";
 import NeonButton from "@/components/ui/NeonButton";
 import { useGraph, NODE_COLORS, type GraphNode } from "@/hooks/useGraph";
@@ -24,7 +25,7 @@ interface NotePreview {
 }
 
 export default function GraphPage() {
-  const { data, error } = useGraph();
+  const { data, error, reload } = useGraph();
   const [filters, setFilters] = useState<Filters>({ folder: "", tag: "", type: "" });
   const [resetSignal, setResetSignal] = useState(0);
   const [selected, setSelected] = useState<GraphNode | null>(null);
@@ -75,6 +76,8 @@ export default function GraphPage() {
           onSelect={setSelected}
         />
       )}
+
+      <OrphanPanel onApplied={reload} />
 
       {/* painel lateral da nota selecionada */}
       <AnimatePresence>
